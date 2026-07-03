@@ -120,31 +120,57 @@ kubectl get events --field-selector involvedObject.name=my-app
 ## 项目结构
 
 project3_sentinel/
+
 ├── docker-compose.yml              # MySQL 容器配置
+
 ├── train_model.py                  # 随机森林模型训练脚本
+
 ├── test_regex.py                   # 正则模式测试脚本
+
 ├── test_repo3/                     # 测试 Git 仓库（含敏感数据）
+
 │   └── config.py
+
 ├── scanner/
+
 │   ├── api/
+
 │   │   ├── main.py                 # FastAPI 应用入口
+
 │   │   └── templates/
+
 │   │       └── index.html          # 前端管理页面
+
 │   ├── core/
+
 │   │   ├── scanner.py              # 扫描引擎（正则 + ML）
+
 │   │   └── sensitive_model.pkl     # 训练好的随机森林模型
+
 │   └── models/
+
 │       └── orm.py                  # ORM 模型（SensitiveFinding）
+
 ├── observer/
+
 │   ├── cmd/
+
 │   │   └── main.go                 # 观测器入口
+
 │   ├── internal/
+
 │   │   ├── predictor.go            # EWMA 预测器
+
 │   │   ├── metrics.go              # 指标获取（真实 + 模拟）
+
 │   │   └── watcher.go              # 监控循环 + Event 创建
+
 │   ├── go.mod
+
 │   ├── go.sum
+
 │   └── Dockerfile                  # 容器化构建文件
+
 └── venv/                           # Python 虚拟环境（不提交 Git）
 
 ## 截图
