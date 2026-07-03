@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>敏感数据扫描器</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .btn { padding: 5px 10px; margin: 2px; cursor: pointer; border: none; border-radius: 3px; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .confirm { background-color: #4CAF50; color: white; }
+        .fp { background-color: #f44336; color: white; }
+        .status { margin-left: 10px; font-weight: bold; }
+        .status-confirmed { color: #4CAF50; }
+        .status-false-positive { color: #f44336; }
+        .status-pending { color: #888; }
+    </style>
+</head>
+<body>
+    <h1>🔍 敏感数据扫描器</h1>
+    <div>
+        <h2>扫描Git仓库</h2>
+        <input type="text" id="gitUrl" placeholder="Git仓库URL或本地路径" size="50">
+        <button onclick="scanGit()">扫描</button>
+    </div>
+    <div>
+        <h2>扫描数据库</h2>
+        <input type="text" id="dbConn" placeholder="连接字符串 (mysql://user:pass@host:port/db)" size="50">
+        <input type="text" id="dbTable" placeholder="表名" size="20">
+        <button onclick="scanDb()">扫描</button>
+    </div>
+    <hr>
+    <h2>扫描结果</h2>
+    <div id="results"></div>
+
+    <script>
+        async function loadResults() {
+            const resp = await fetch('/findings');
+            const data = await resp.json();
+            let html = '<table><tr><th>ID</th><th>来源</th><th>样本</th><th>类型</th><th>置信度</th><th>状态</th><th>操作</th></tr>';
+            data.forEach(f => {
+                let statusClass = 'status-pending';
+                let statusText = '⏳ 待处理';
+                let confirmed = f.is_confirmed === true;
+                let falsePositive = f.is_false_positive === true;
+                if (confirmed) {
+                    statusClass = 'status-confirmed';
+                    statusText = '✅ 已确认';
+                } else if (falsePositive) {
+                    statusClass = 'status-false-positive';
+                    statusText = '❌ 误报';
+                }
+                let confirmDisabled = confirmed ? 'disabled' : '';
+                let fpDisabled = falsePositive ? 'disabled' : '';
+                html += `<tr>
+                    <td>${f.id}</td>
+                    <td>${f.source}</td>
+                    <td>${f.data_sample}</td>
+                    <td>${f.pattern_type}</td>
+                    <td>${f.confidence}</td>
+                    <td class="status ${statusClass}">${statusText}</td>
+                    <td>
+                        <button class="btn confirm" onclick="confirmFinding(${f.id})" ${confirmDisabled}>确认</button>
+                        <button class="btn fp" onclick="falsePositive(${f.id})" ${fpDisabled}>误报</button>
+                    </td>
+                </tr>`;
+            });
+            html += '</table>';
+            document.getElementById('results').innerHTML = html;
+        }
+
+        async function scanGit() {
+            const url = document.getElementById('gitUrl').value;
+            if (!url) { alert('请输入Git仓库URL'); return; }
+            const resp = await fetch(`/scan/git?repo_url=${encodeURIComponent(url)}`, {method:'POST'});
+            const data = await resp.json();
+            alert(`扫描完成，发现 ${data.findings_count} 条敏感信息`);
+            loadResults();
+        }
+
+        async function scanDb() {
+            const conn = document.getElementById('dbConn').value;
+            const table = document.getElementById('dbTable').value;
+            if (!conn || !table) { alert('请输入数据库连接字符串和表名'); return; }
+            const resp = await fetch(`/scan/database?connection_string=${encodeURIComponent(conn)}&table=${encodeURIComponent(table)}`, {method:'POST'});
+            const data = await resp.json();
+            alert(`扫描完成，发现 ${data.findings_count} 条敏感信息`);
+            loadResults();
+        }
+
+        async function confirmFinding(id) {
+            await fetch(`/findings/${id}/confirm`, {method:'POST'});
+            loadResults();
+        }
+
+        async function falsePositive(id) {
+            await fetch(`/findings/${id}/false-positive`, {method:'POST'});
+            loadResults();
+        }
+
+        // 初始加载
+        loadResults();
+    </script>
+</body>
+</html>
